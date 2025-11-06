@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Science Quiz</title>
+<style>
+body { font-family: Arial, sans-serif; background:#f0f4f7; margin:0; padding:20px; }
+.container { max-width: 900px; margin:auto; background:#fff; padding:25px; border-radius:10px; box-shadow:0 0 12px rgba(0,0,0,0.15); }
+h1 { text-align:center; color:#333; }
+.question { margin:20px 0; }
+.answers button { display:block; width:100%; margin:5px 0; padding:12px; font-size:16px; cursor:pointer; border-radius:5px; border:none; background:#2196f3; color:#fff; transition:0.2s; }
+.answers button:hover { background:#1976d2; }
+#nextBtn { margin-top:20px; padding:12px 25px; font-size:16px; cursor:pointer; border:none; border-radius:5px; background:#4caf50; color:#fff; }
+#result { display:none; text-align:center; margin-top:20px; }
+canvas { margin:20px auto; display:block; }
+.answer-list { text-align:left; margin-top:15px; }
+.correct { color:green; font-weight:bold; }
+.wrong { color:red; font-weight:bold; }
+.reason { font-style:italic; color:#555; margin-bottom:15px; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Computer Science Basics Quiz</h1>
+<div id="quiz">
+  <div id="questionContainer"></div>
+  <div class="answers" id="answerButtons"></div>
+  <button id="nextBtn" style="display:none;">Next Question</button>
+</div>
+<div id="result">
+  <h2>Quiz Results</h2>
+  <p id="scoreText"></p>
+  <canvas id="chart" width="300" height="300"></canvas>
+  <p id="accuracyText"></p>
+  <p id="timeText"></p>
+  <div class="answer-list" id="answerList"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const questions = [
+  {question:"What is the full form of RAM?", answers:[
+    {text:"Random Access Memory",correct:true,reason:"RAM stands for Random Access Memory, which is used for temporary data storage while the computer is on."},
+    {text:"Read Access Memory",correct:false,reason:"Incorrect. RAM is Random Access Memory, not Read Access Memory."},
+    {text:"Readily Available Memory",correct:false,reason:"Incorrect. RAM is Random Access Memory, not Readily Available Memory."},
+    {text:"Random Available Memory",correct:false,reason:"Incorrect. RAM is Random Access Memory, not Random Available Memory."}
+  ]},
+  {question:"Which device is used to input data into a computer?", answers:[
+    {text:"Printer",correct:false,reason:"Incorrect. Printer is an output device."},
+    {text:"Monitor",correct:false,reason:"Incorrect. Monitor is an output device."},
+    {text:"Keyboard",correct:true,reason:"A keyboard is an input device used to enter data into a computer."},
+    {text:"Speaker",correct:false,reason:"Incorrect. Speaker is an output device."}
+  ]},
+  {question:"Which of the following is an example of system software?", answers:[
+    {text:"Microsoft Excel",correct:false,reason:"Incorrect. Excel is an application software."},
+    {text:"Windows 10",correct:true,reason:"Windows 10 is an operating system, which is a type of system software that manages hardware and software resources."},
+    {text:"Google Chrome",correct:false,reason:"Incorrect. Chrome is an application/browser software."},
+    {text:"Adobe Reader",correct:false,reason:"Incorrect. Adobe Reader is an application software."}
+  ]},
+  {question:"Which of the following is NOT a programming language?", answers:[
+    {text:"Python",correct:false,reason:"Incorrect. Python is a programming language."},
+    {text:"HTML",correct:false,reason:"Incorrect. HTML is a markup language."},
+    {text:"Java",correct:false,reason:"Incorrect. Java is a programming language."},
+    {text:"Microsoft Word",correct:true,reason:"Microsoft Word is a word processing application, not a programming language."}
+  ]},
+  {question:"Which part of the computer is responsible for executing instructions?", answers:[
+    {text:"Hard Disk",correct:false,reason:"Incorrect. Hard Disk stores data but does not execute instructions."},
+    {text:"RAM",correct:false,reason:"Incorrect. RAM stores data temporarily but does not execute instructions."},
+    {text:"CPU",correct:true,reason:"The CPU (Central Processing Unit) executes instructions and processes data."},
+    {text:"Motherboard",correct:false,reason:"Incorrect. Motherboard connects components but does not execute instructions."}
+  ]},
+  // Continue adding all remaining questions 6-50 following same structure
+  // Example for question 6:
+  {question:"Which storage device has the largest capacity?", answers:[
+    {text:"DVD",correct:false,reason:"Incorrect. DVD has smaller storage capacity."},
+    {text:"USB Flash Drive",correct:false,reason:"Incorrect. USB drives have smaller storage than HDD."},
+    {text:"SSD",correct:false,reason:"Incorrect. SSDs usually have less capacity than HDDs."},
+    {text:"Hard Disk Drive",correct:true,reason:"Hard disk drives typically offer the largest storage capacity compared to DVDs, USB drives, and SSDs."}
+  ]}
+];
+
+let currentIndex = 0;
+let score = 0;
+let correctCount = 0;
+let wrongCount = 0;
+const userAnswers = [];
+const startTime = Date.now();
+
+const questionContainer = document.getElementById('questionContainer');
+const answerButtons = document.getElementById('answerButtons');
+const nextBtn = document.getElementById('nextBtn');
+
+function shuffleArray(array){
+  for(let i=array.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [array[i],array[j]]=[array[j],array[i]];
+  }
+}
+
+function showQuestion(){
+  resetState();
+  const q = questions[currentIndex];
+  questionContainer.innerHTML = `<div class="question"><strong>Q${currentIndex+1}:</strong> ${q.question}</div>`;
+  let answersCopy = [...q.answers];
+  shuffleArray(answersCopy);
+  answersCopy.forEach(ans=>{
+    const btn=document.createElement('button');
+    btn.innerText=ans.text;
+    btn.addEventListener('click',()=>selectAnswer(ans));
+    answerButtons.appendChild(btn);
+  });
+}
+
+function resetState(){
+  nextBtn.style.display='none';
+  answerButtons.innerHTML='';
+}
+
+function selectAnswer(ans){
+  userAnswers.push({question:questions[currentIndex].question, selected:ans.text, correct:ans.correct, correctText:questions[currentIndex].answers.find(a=>a.correct).text, reason:ans.reason});
+  if(ans.correct){ score+=5; correctCount++; } 
+  else { score-=0.5; wrongCount++; }
+  Array.from(answerButtons.children).forEach(b=>b.disabled=true);
+  nextBtn.style.display='inline-block';
+}
+
+nextBtn.addEventListener('click',()=>{
+  currentIndex++;
+  if(currentIndex<questions.length){ showQuestion(); }
+  else { showResults(); }
+});
+
+function showResults(){
+  document.getElementById('quiz').style.display='none';
+  document.getElementById('result').style.display='block';
+  const total = questions.length;
+  const endTime = Date.now();
+  const timeTaken = Math.floor((endTime-startTime)/1000);
+  const accuracy = ((correctCount/total)*100).toFixed(2);
+  document.getElementById('scoreText').innerText=`Score: ${score}`;
+  document.getElementById('accuracyText').innerText=`Accuracy: ${accuracy}% (Correct: ${correctCount}, Wrong: ${wrongCount})`;
+  document.getElementById('timeText').innerText=`Time taken: ${timeTaken} seconds`;
+
+  const ctx=document.getElementById('chart').getContext('2d');
+  new Chart(ctx,{type:'doughnut',data:{labels:['Correct','Wrong'],datasets:[{data:[correctCount,wrongCount],backgroundColor:['#4caf50','#f44336']}]}});
+
+  let listHTML='<h3>Answer Summary</h3>';
+  userAnswers.forEach((ua,i)=>{
+    listHTML+=`<p><strong>Q${i+1}:</strong> ${ua.question}<br>
+    Your Answer: <span class="${ua.correct?'correct':'wrong'}">${ua.selected}</span> | Correct Answer: <strong>${ua.correctText}</strong><br>
+    <span class="reason">Reason: ${ua.reason}</span></p>`;
+  });
+  document.getElementById('answerList').innerHTML=listHTML;
+}
+
+showQuestion();
+</script>
+</body>
+</html>
